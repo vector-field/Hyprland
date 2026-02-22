@@ -679,8 +679,6 @@ void CHyprOpenGLImpl::beginSimple(PHLMONITOR pMonitor, const CRegion& damage, SP
     g_pHyprRenderer->m_renderData.mainFB = g_pHyprRenderer->m_renderData.currentFB;
     g_pHyprRenderer->m_renderData.outFB  = FBO;
 
-    m_renderData.simplePass = true;
-
     g_pHyprRenderer->pushMonitorTransformEnabled(false);
 }
 

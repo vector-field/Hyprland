@@ -143,8 +143,6 @@ struct SCurrentRenderData {
 
     SP<IRenderbuffer>      m_currentRenderbuffer = nullptr;
 
-    bool                   simplePass = false;
-
     WP<CWLSurfaceResource> surface;
 };
 
