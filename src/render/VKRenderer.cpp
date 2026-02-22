@@ -199,7 +199,7 @@ void CHyprVKRenderer::endRender(const std::function<void()>& renderingDoneCallba
     if (!m_inRenderPass)
         startRenderPass();
 
-    const auto damage = m_renderPass.render(CRegion{CBox{{}, {INT32_MAX, INT32_MAX}}}, PS_MAIN);
+    m_renderData.damage = m_renderPass.render(m_renderData.damage, PS_MAIN);
 
     vkCmdEndRenderPass(g_pHyprVulkan->renderCB()->vk());
     m_inRenderPass = false;

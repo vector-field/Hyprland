@@ -109,7 +109,8 @@ struct SRenderData {
     Vector2D primarySurfaceUVTopLeft     = Vector2D(-1, -1);
     Vector2D primarySurfaceUVBottomRight = Vector2D(-1, -1);
 
-    CBox     clipBox = {}; // scaled coordinates
+    // TODO remove and pass directly
+    CBox clipBox = {}; // scaled coordinates
     // CRegion                clipRegion;
 
     // uint32_t               discardMode    = DISCARD_OPAQUE;
