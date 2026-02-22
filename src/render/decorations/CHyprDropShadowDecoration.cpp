@@ -238,14 +238,14 @@ void CHyprDropShadowDecoration::render(PHLMONITOR pMonitor, float const& a) {
         const auto alphaSwapFB = g_pHyprRenderer->m_renderData.pMonitor->m_mirrorSwapFB;
         const auto LASTFB      = g_pHyprRenderer->m_renderData.currentFB;
 
-        Log::logger->log(Log::WARN, "bind alphaFB");
+        CBox       monbox = {0, 0, pMonitor->m_transformedSize.x, pMonitor->m_transformedSize.y};
+
         alphaFB->bind();
-        Log::logger->log(Log::WARN, "bind alphaFB done");
 
         // build the matte
         // 10-bit formats have dogshit alpha channels, so we have to use the matte to its fullest.
         // first, clear region of interest with black (fully transparent)
-        g_pHyprRenderer->draw(makeUnique<CRectPassElement>(CRectPassElement::SRectData{.box = data.fullBox, .color = CHyprColor(0, 0, 0, 1), .round = 0}), {});
+        g_pHyprRenderer->draw(makeUnique<CRectPassElement>(CRectPassElement::SRectData{.box = data.fullBox, .color = CHyprColor(0, 0, 0, 1), .round = 0}), monbox);
 
         // render white shadow with the alpha of the shadow color (otherwise we clear with alpha later and shit it to 2 bit)
         drawShadowInternal(data.fullBox, data.rounding * pMonitor->m_scale, data.roundingPower, data.size * pMonitor->m_scale,
@@ -258,19 +258,15 @@ void CHyprDropShadowDecoration::render(PHLMONITOR pMonitor, float const& a) {
                                   .round         = (data.rounding + 1 /* This fixes small pixel gaps. */) * pMonitor->m_scale,
                                   .roundingPower = data.roundingPower,
                               }),
-                              {});
+                              monbox);
 
-        Log::logger->log(Log::WARN, "bind alphaSwapFB");
         alphaSwapFB->bind();
-        Log::logger->log(Log::WARN, "bind alphaSwapFB done");
 
         // alpha swap just has the shadow color. It will be the "texture" to render.
         g_pHyprRenderer->draw(makeUnique<CRectPassElement>(CRectPassElement::SRectData{.box = data.fullBox, .color = PWINDOW->m_realShadowColor->value().stripA(), .round = 0}),
-                              {});
+                              monbox);
 
         LASTFB->bind();
-
-        CBox monbox = {0, 0, pMonitor->m_transformedSize.x, pMonitor->m_transformedSize.y};
 
         g_pHyprRenderer->pushMonitorTransformEnabled(true);
         g_pHyprRenderer->m_renderData.renderModif.enabled = false;
