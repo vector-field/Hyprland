@@ -1,5 +1,6 @@
 #include "utils.hpp"
-#include "render/vulkan/Vulkan.hpp"
+#include "../Renderer.hpp"
+#include "Vulkan.hpp"
 
 // "UNASSIGNED-CoreValidation-Shader-OutputNotConsumed"
 bool isIgnoredDebugMessage(const std::string& idName) {
@@ -89,10 +90,14 @@ SVkVertShaderData matToVertShader(const std::array<float, 9> mat) {
 void drawRegionRects(const CRegion& region, VkCommandBuffer cb) {
     if (!region.empty()) {
         const CBox max = {{0, 0}, {INT32_MAX, INT32_MAX}};
-        region.copy().intersect(max).forEachRect([&](const auto& RECT) {
+        region.forEachRect([&](const auto& RECT) {
+            CBox       box = {RECT.x1, RECT.y1, RECT.x2 - RECT.x1, RECT.y2 - RECT.y1};
+            const auto TR  = Math::wlTransformToHyprutils(Math::invertTransform(g_pHyprRenderer->m_renderData.pMonitor->m_transform));
+            box.transform(TR, g_pHyprRenderer->m_renderData.pMonitor->m_transformedSize.x, g_pHyprRenderer->m_renderData.pMonitor->m_transformedSize.y);
+            box           = box.intersection(max);
             VkRect2D rect = {
-                .offset = {.x = RECT.x1, .y = RECT.y1},
-                .extent = {.width = RECT.x2 - RECT.x1, .height = RECT.y2 - RECT.y1},
+                .offset = {.x = box.x, .y = box.y},
+                .extent = {.width = box.width, .height = box.height},
             };
 
             if (rect.offset.x < 0 || rect.offset.y < 0)

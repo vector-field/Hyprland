@@ -556,56 +556,6 @@ void CHyprVKRenderer::draw(CShadowPassElement* element, const CRegion& damage) {
     element->m_data.deco->render(m_renderData.pMonitor.lock(), element->m_data.a);
 };
 
-// void CHyprVKRenderer::draw(CSurfacePassElement* element, const CRegion& damage) {
-//     const auto cb = g_pHyprVulkan->renderCB();
-//     cb->useTexture(element->m_data.texture);
-//     const auto texture = dc<CVKTexture*>(element->m_data.texture.get());
-
-//     if (texture->isDMA())
-//         Log::logger->log(Log::WARN, "fixme: vulkan draw dma texture sync");
-
-//     CBox        box = CBox{element->m_data.pos * m_renderData.pMonitor->m_scale, texture->m_size};
-//     const auto  mat = projectBoxToTarget(box, texture->m_transform).getMatrix();
-
-//     const auto& vertData = matToVertShader(mat);
-
-//     const auto  layout = m_currentRenderPass->texturePipeline()->layout().lock();
-//     const auto  view   = texture->getView(layout);
-//     if (!view)
-//         return;
-
-//     const auto        ctm = Mat3x3::identity().getMatrix();
-
-//     SVkFragShaderData fragData = {
-//         .matrix =
-//             {
-//                 {ctm[0], ctm[1], ctm[2], 0},
-//                 {ctm[3], ctm[4], ctm[5], 0},
-//                 {ctm[6], ctm[7], ctm[8], 0},
-//                 {0, 0, 0, 0},
-//             },
-//         .alpha               = element->m_data.alpha,
-//         .luminanceMultiplier = 1.0,
-//     };
-
-//     bindPipeline(m_currentRenderPass->texturePipeline());
-
-//     const auto ds = view->vkDS();
-//     vkCmdBindDescriptorSets(cb->vk(), VK_PIPELINE_BIND_POINT_GRAPHICS, layout->vk(), 0, 1, &ds, 0, nullptr);
-
-//     vkCmdPushConstants(cb->vk(), layout->vk(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertData), &vertData);
-//     vkCmdPushConstants(cb->vk(), layout->vk(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(vertData), sizeof(fragData), &fragData);
-
-//     auto clipBox = !element->m_data.clipBox.empty() ? element->m_data.clipBox : damage;
-
-//     drawRegionRects(clipBox, cb->vk());
-
-//     texture->m_lastUsedCB = cb;
-
-//     if (texture->isDMA())
-//         Log::logger->log(Log::WARN, "fixme: vulkan draw dma texture sync");
-// };
-
 void CHyprVKRenderer::draw(CTexPassElement* element, const CRegion& damage) {
     // TODO
     // auto        discardOpacity = element->m_data.ignoreAlpha.has_value() ? *element->m_data.ignoreAlpha : element->m_data.discardOpacity;
@@ -632,6 +582,13 @@ void CHyprVKRenderer::draw(CTexPassElement* element, const CRegion& damage) {
 
     if (texture->isDMA())
         Log::logger->log(Log::WARN, "fixme: vulkan draw dma texture sync");
+
+    // get the needed transform for this texture
+    const auto                  MONITOR_INVERTED = Math::wlTransformToHyprutils(Math::invertTransform(m_renderData.pMonitor->m_transform));
+    Hyprutils::Math::eTransform TRANSFORM        = texture->m_transform;
+
+    if (monitorTransformEnabled())
+        TRANSFORM = Math::composeTransform(MONITOR_INVERTED, TRANSFORM);
 
     const auto  mat = projectBoxToTarget(element->m_data.box, texture->m_transform).getMatrix();
 
@@ -664,9 +621,18 @@ void CHyprVKRenderer::draw(CTexPassElement* element, const CRegion& damage) {
     vkCmdPushConstants(cb->vk(), layout->vk(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertData), &vertData);
     vkCmdPushConstants(cb->vk(), layout->vk(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(vertData), sizeof(fragData), &fragData);
 
-    auto clipBox = !element->m_data.clipRegion.empty() ?
-        element->m_data.clipRegion :
-        (!element->m_data.clipBox.empty() ? element->m_data.clipBox : (element->m_data.damage.empty() ? damage : element->m_data.damage));
+    auto clipBox = !element->m_data.damage.empty() ? element->m_data.damage : (!damage.empty() ? damage : m_renderData.damage);
+    if (!m_renderData.clipBox.empty() || !element->m_data.clipRegion.empty()) {
+        CRegion damageClip = m_renderData.clipBox;
+
+        if (!element->m_data.clipRegion.empty()) {
+            if (m_renderData.clipBox.empty())
+                damageClip = element->m_data.clipRegion;
+            else
+                damageClip.intersect(element->m_data.clipRegion);
+        }
+        clipBox = damageClip;
+    }
 
     drawRegionRects(clipBox, cb->vk());
 

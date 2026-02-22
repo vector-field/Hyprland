@@ -1543,25 +1543,22 @@ void IHyprRenderer::renderBackground(PHLMONITOR pMonitor) {
             if (MONRATIO != WPRATIO)
                 m_renderPass.add(makeUnique<CClearPassElement>(CClearPassElement::SClearData{CHyprColor(*PBACKGROUNDCOLOR)}));
 
-            // data.box          = {origin, pMonitor->m_background->m_size * scale};
             data.box = {origin, pMonitor->m_background->m_size * scale};
-            // data.clipBox      = {{}, m_renderData.pMonitor->m_transformedSize};
-            data.a            = m_renderData.pMonitor->m_backgroundOpacity->value();
-            data.flipEndFrame = true;
-            data.tex          = pMonitor->m_background;
+            data.a   = m_renderData.pMonitor->m_backgroundOpacity->value();
+            data.tex = pMonitor->m_background;
             m_renderPass.add(makeUnique<CTexPassElement>(std::move(data)));
         }
     }
 
     if (!*PNOSPLASH) {
+        auto monitorSize = pMonitor->m_transformedSize;
         if (!pMonitor->m_splash)
-            pMonitor->m_splash = renderSplash([this, pMonitor](auto width, auto height, const auto DATA) { return createTexture(width, height, DATA); },
-                                              pMonitor->m_pixelSize.y / 76, pMonitor->m_pixelSize.x, pMonitor->m_pixelSize.y);
+            pMonitor->m_splash = renderSplash([this, pMonitor](auto width, auto height, const auto DATA) { return createTexture(width, height, DATA); }, monitorSize.y / 76,
+                                              monitorSize.x, monitorSize.y);
 
         if (pMonitor->m_splash) {
             CTexPassElement::SRenderData data;
-            data.box = {{(pMonitor->m_pixelSize.x - pMonitor->m_splash->m_size.x) / 2.0, pMonitor->m_pixelSize.y * 0.98 - pMonitor->m_splash->m_size.y},
-                        pMonitor->m_splash->m_size};
+            data.box = {{(monitorSize.x - pMonitor->m_splash->m_size.x) / 2.0, monitorSize.y * 0.98 - pMonitor->m_splash->m_size.y}, pMonitor->m_splash->m_size};
             data.tex = pMonitor->m_splash;
             m_renderPass.add(makeUnique<CTexPassElement>(std::move(data)));
         }
