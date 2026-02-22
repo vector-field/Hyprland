@@ -23,7 +23,7 @@
 CVKTextureView::CVKTextureView(WP<CHyprVulkanDevice> device, CVKTexture* texture, WP<CVkPipelineLayout> layout) : IDeviceUser(device), m_imageView(texture->createImageView()) {
     ;
 
-    m_dsPool = g_pHyprVulkan->allocateDescriptorSet(layout->descriptorSet(), &m_descriptorSet);
+    m_dsPool = g_pHyprVulkan->allocateDescriptorSet(layout->descriptorSets()[0], &m_descriptorSet);
     if (!m_dsPool) {
         Log::logger->log(Log::ERR, "failed to allocate descriptor");
         return;

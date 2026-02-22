@@ -498,13 +498,14 @@ void main() {
 precision highp float;
 layout(location = 0) in vec2 v_texcoord;
 layout(set = 0, binding = 0) uniform sampler2D tex;
-layout(set = 0, binding = 1) uniform sampler2D texMatte;
+layout(set = 1, binding = 0) uniform sampler2D texMatte;
 
 layout(location = 0) out vec4 fragColor;
 void main() {
     fragColor = texture(tex, v_texcoord) * texture(texMatte, v_texcoord)[0]; // I know it only uses R, but matte should be black/white anyways.
     // fragColor = vec4(0.5, 0.5, 0.0, 0.7);
-    // fragColor = vec4(1.0, 1.0, 0.0, 1.0) * texture(texMatte, v_texcoord)[0];
+    // fragColor = vec4(1.0, 1.0, 0.0, 1.0) * texture(tex, v_texcoord)[0];
+    // fragColor = texture(tex, v_texcoord);
 }
 
 )#"

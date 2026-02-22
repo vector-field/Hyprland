@@ -11,14 +11,14 @@ class CVkPipelineLayout : public IDeviceUser {
         CVkPipelineLayout(device, {vertSize, fragSize, filter, texCount, uboCount}) {};
     ~CVkPipelineLayout();
 
-    KEY                   key();
-    VkPipelineLayout      vk();
-    VkDescriptorSetLayout descriptorSet();
+    KEY                                key();
+    VkPipelineLayout                   vk();
+    std::vector<VkDescriptorSetLayout> descriptorSets();
 
   private:
-    KEY                   m_key;
+    KEY                                m_key;
 
-    VkSampler             m_sampler;
-    VkPipelineLayout      m_layout;
-    VkDescriptorSetLayout m_descriptorSet;
+    VkSampler                          m_sampler;
+    VkPipelineLayout                   m_layout;
+    std::vector<VkDescriptorSetLayout> m_descriptorSets;
 };

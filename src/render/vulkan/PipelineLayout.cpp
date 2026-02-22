@@ -43,33 +43,37 @@ CVkPipelineLayout::CVkPipelineLayout(WP<CHyprVulkanDevice> device, KEY key) : ID
         CRIT("vkCreateSampler");
     }
 
-    std::vector<VkDescriptorSetLayoutBinding> dsBinding(texCount + uboCount);
-    for (int i = 0; i < texCount; i++) {
-        dsBinding[i] = {
-            .binding            = i,
-            .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .descriptorCount    = 1,
-            .stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT,
-            .pImmutableSamplers = &m_sampler,
-        };
-    }
-    for (int i = 0; i < uboCount; i++) {
-        dsBinding[texCount + i] = {
-            .binding         = texCount + i,
-            .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-            .descriptorCount = 1,
-            .stageFlags      = VK_SHADER_STAGE_FRAGMENT_BIT,
-        };
-    }
+    m_descriptorSets.resize(std::max((int)texCount, 1));
+    for (int i = 0; i < std::max((int)texCount, 1); i++) {
+        const auto                                tc = texCount > 0 ? 1 : 0;
+        std::vector<VkDescriptorSetLayoutBinding> dsBinding(tc + uboCount);
+        if (tc > 0) {
+            dsBinding[0] = {
+                .binding            = 0,
+                .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                .descriptorCount    = 1,
+                .stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT,
+                .pImmutableSamplers = &m_sampler,
+            };
+        }
+        for (int i = 0; i < uboCount; i++) {
+            dsBinding[tc + i] = {
+                .binding         = tc + i,
+                .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                .descriptorCount = 1,
+                .stageFlags      = VK_SHADER_STAGE_FRAGMENT_BIT,
+            };
+        }
 
-    VkDescriptorSetLayoutCreateInfo dsInfo = {
-        .sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-        .bindingCount = dsBinding.size(),
-        .pBindings    = dsBinding.data(),
-    };
+        VkDescriptorSetLayoutCreateInfo dsInfo = {
+            .sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .bindingCount = dsBinding.size(),
+            .pBindings    = dsBinding.data(),
+        };
 
-    if (vkCreateDescriptorSetLayout(vkDevice(), &dsInfo, nullptr, &m_descriptorSet) != VK_SUCCESS) {
-        CRIT("vkCreateDescriptorSetLayout");
+        if (vkCreateDescriptorSetLayout(vkDevice(), &dsInfo, nullptr, &m_descriptorSets[i]) != VK_SUCCESS) {
+            CRIT("vkCreateDescriptorSetLayout");
+        }
     }
 
     VkPushConstantRange pcRanges[] = {
@@ -86,8 +90,8 @@ CVkPipelineLayout::CVkPipelineLayout(WP<CHyprVulkanDevice> device, KEY key) : ID
 
     VkPipelineLayoutCreateInfo plInfo = {
         .sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount         = 1,
-        .pSetLayouts            = &m_descriptorSet,
+        .setLayoutCount         = m_descriptorSets.size(),
+        .pSetLayouts            = m_descriptorSets.data(),
         .pushConstantRangeCount = pcRanges[1].size > 0 ? 2 : 1,
         .pPushConstantRanges    = pcRanges,
     };
@@ -105,16 +109,16 @@ VkPipelineLayout CVkPipelineLayout::vk() {
     return m_layout;
 }
 
-VkDescriptorSetLayout CVkPipelineLayout::descriptorSet() {
-    return m_descriptorSet;
+std::vector<VkDescriptorSetLayout> CVkPipelineLayout::descriptorSets() {
+    return m_descriptorSets;
 }
 
 CVkPipelineLayout::~CVkPipelineLayout() {
     if (m_layout)
         vkDestroyPipelineLayout(vkDevice(), m_layout, nullptr);
 
-    if (m_descriptorSet)
-        vkDestroyDescriptorSetLayout(vkDevice(), m_descriptorSet, nullptr);
+    for (const auto& ds : m_descriptorSets)
+        vkDestroyDescriptorSetLayout(vkDevice(), ds, nullptr);
 
     if (m_sampler)
         vkDestroySampler(vkDevice(), m_sampler, nullptr);
