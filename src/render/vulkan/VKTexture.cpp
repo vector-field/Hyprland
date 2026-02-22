@@ -49,6 +49,10 @@ VkDescriptorSet CVKTextureView::vkDS() {
     return m_descriptorSet;
 }
 
+VkImageView CVKTextureView::view() {
+    return m_imageView;
+}
+
 CVKTextureView::~CVKTextureView() {
     if (m_descriptorSet)
         vkFreeDescriptorSets(vkDevice(), m_dsPool->vkPool(), 1, &m_descriptorSet);

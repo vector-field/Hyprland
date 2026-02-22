@@ -19,6 +19,7 @@ class CVKTextureView : public IDeviceUser {
     ~CVKTextureView();
 
     VkDescriptorSet vkDS();
+    VkImageView     view();
 
   private:
     VkDescriptorSet       m_descriptorSet = VK_NULL_HANDLE;

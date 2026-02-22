@@ -238,7 +238,9 @@ void CHyprDropShadowDecoration::render(PHLMONITOR pMonitor, float const& a) {
         const auto alphaSwapFB = g_pHyprRenderer->m_renderData.pMonitor->m_mirrorSwapFB;
         const auto LASTFB      = g_pHyprRenderer->m_renderData.currentFB;
 
+        Log::logger->log(Log::WARN, "bind alphaFB");
         alphaFB->bind();
+        Log::logger->log(Log::WARN, "bind alphaFB done");
 
         // build the matte
         // 10-bit formats have dogshit alpha channels, so we have to use the matte to its fullest.
@@ -258,7 +260,9 @@ void CHyprDropShadowDecoration::render(PHLMONITOR pMonitor, float const& a) {
                               }),
                               {});
 
+        Log::logger->log(Log::WARN, "bind alphaSwapFB");
         alphaSwapFB->bind();
+        Log::logger->log(Log::WARN, "bind alphaSwapFB done");
 
         // alpha swap just has the shadow color. It will be the "texture" to render.
         g_pHyprRenderer->draw(makeUnique<CRectPassElement>(CRectPassElement::SRectData{.box = data.fullBox, .color = PWINDOW->m_realShadowColor->value().stripA(), .round = 0}),

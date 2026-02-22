@@ -553,7 +553,38 @@ void CHyprVKRenderer::draw(CRectPassElement* element, const CRegion& damage) {
 };
 
 void CHyprVKRenderer::draw(CShadowPassElement* element, const CRegion& damage) {
+    static auto PSHADOWIGNOREWINDOW = CConfigValue<Hyprlang::INT>("decoration:shadow:ignore_window");
+    if (*PSHADOWIGNOREWINDOW) {
+        if (m_hasBoundFB)
+            vkCmdEndRenderPass(m_currentCommandBuffer->vk());
+        m_currentCommandBuffer->changeLayout(
+            dc<CVKTexture*>(m_renderData.pMonitor->m_mirrorFB->getTexture().get())->m_image, //
+            {.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = VK_ACCESS_TRANSFER_WRITE_BIT},
+            {.layout = VK_IMAGE_LAYOUT_GENERAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = 0});
+        m_currentCommandBuffer->changeLayout(
+            dc<CVKTexture*>(m_renderData.pMonitor->m_mirrorSwapFB->getTexture().get())->m_image, //
+            {.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = VK_ACCESS_TRANSFER_WRITE_BIT},
+            {.layout = VK_IMAGE_LAYOUT_GENERAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = 0});
+
+        if (m_hasBoundFB)
+            startRenderPassHelper(m_currentRenderPass->m_vkRenderPass, m_hasBoundFB->vk(), m_hasBoundFB->texture()->m_size, m_currentCommandBuffer->vk());
+    }
+
     element->m_data.deco->render(m_renderData.pMonitor.lock(), element->m_data.a);
+
+    if (*PSHADOWIGNOREWINDOW) {
+        if (m_hasBoundFB)
+            vkCmdEndRenderPass(m_currentCommandBuffer->vk());
+        m_currentCommandBuffer->changeLayout(dc<CVKTexture*>(m_renderData.pMonitor->m_mirrorFB->getTexture().get())->m_image, //
+                                             {.layout = VK_IMAGE_LAYOUT_GENERAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = VK_ACCESS_TRANSFER_WRITE_BIT},
+                                             {.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = 0});
+        m_currentCommandBuffer->changeLayout(dc<CVKTexture*>(m_renderData.pMonitor->m_mirrorSwapFB->getTexture().get())->m_image, //
+                                             {.layout = VK_IMAGE_LAYOUT_GENERAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = VK_ACCESS_TRANSFER_WRITE_BIT},
+                                             {.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = 0});
+
+        if (m_hasBoundFB)
+            startRenderPassHelper(m_currentRenderPass->m_vkRenderPass, m_hasBoundFB->vk(), m_hasBoundFB->texture()->m_size, m_currentCommandBuffer->vk());
+    }
 };
 
 void CHyprVKRenderer::draw(CTexPassElement* element, const CRegion& damage) {
@@ -648,7 +679,22 @@ void CHyprVKRenderer::draw(CTextureMatteElement* element, const CRegion& damage)
         count++;
         Log::logger->log(Log::WARN, "Unimplimented draw for {}", element->passName());
     }
-    return;
+    // return;
+
+    // static auto PSHADOWIGNOREWINDOW = CConfigValue<Hyprlang::INT>("decoration:shadow:ignore_window");
+    // if (*PSHADOWIGNOREWINDOW) {
+    //     if (m_hasBoundFB)
+    //         vkCmdEndRenderPass(m_currentCommandBuffer->vk());
+    //     m_currentCommandBuffer->changeLayout(dc<CVKTexture*>(m_renderData.pMonitor->m_mirrorFB->getTexture().get())->m_image, //
+    //                                          {.layout = VK_IMAGE_LAYOUT_GENERAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = VK_ACCESS_TRANSFER_WRITE_BIT},
+    //                                          {.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = 0});
+    //     m_currentCommandBuffer->changeLayout(dc<CVKTexture*>(m_renderData.pMonitor->m_mirrorSwapFB->getTexture().get())->m_image, //
+    //                                          {.layout = VK_IMAGE_LAYOUT_GENERAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = VK_ACCESS_TRANSFER_WRITE_BIT},
+    //                                          {.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .stageMask = VK_PIPELINE_STAGE_TRANSFER_BIT, .accessMask = 0});
+
+    //     if (m_hasBoundFB)
+    //         startRenderPassHelper(m_currentRenderPass->m_vkRenderPass, m_hasBoundFB->vk(), m_hasBoundFB->texture()->m_size, m_currentCommandBuffer->vk());
+    // }
 
     const auto cb       = g_pHyprVulkan->renderCB();
     const auto tex      = element->m_data.tex;
@@ -676,14 +722,52 @@ void CHyprVKRenderer::draw(CTextureMatteElement* element, const CRegion& damage)
     if (!viewMatte)
         return;
 
+    std::array<VkWriteDescriptorSet, 2> dsWrite;
+    {
+        VkDescriptorImageInfo dsInfo = {
+            .imageView   = view->view(),
+            .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
+        };
+
+        dsWrite[0] = {
+            .sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet          = view->vkDS(),
+            .dstBinding      = 0,
+            .descriptorCount = 1,
+            .descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo      = &dsInfo,
+        };
+    }
+    {
+        VkDescriptorImageInfo dsInfo = {
+            .imageView   = viewMatte->view(),
+            .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
+        };
+
+        dsWrite[1] = {
+            .sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet          = view->vkDS(),
+            .dstBinding      = 1,
+            .descriptorCount = 1,
+            .descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo      = &dsInfo,
+        };
+    }
+    static bool oneshot = false;
+    if (!oneshot) {
+        // oneshot = true;
+        vkUpdateDescriptorSets(g_pHyprVulkan->vkDevice(), dsWrite.size(), dsWrite.data(), 0, nullptr);
+    }
+
     bindPipeline(m_currentRenderPass->textureMattePipeline());
 
-    const std::array<VkDescriptorSet, 2> ds = {view->vkDS(), viewMatte->vkDS()};
+    const std::array<VkDescriptorSet, 1> ds = {view->vkDS()};
     vkCmdBindDescriptorSets(cb->vk(), VK_PIPELINE_BIND_POINT_GRAPHICS, layout->vk(), 0, ds.size(), ds.data(), 0, nullptr);
 
     vkCmdPushConstants(cb->vk(), layout->vk(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertData), &vertData);
-
+    Log::logger->log(Log::WARN, "drawRegionRects draw for {}", element->passName());
     drawRegionRects(m_renderData.damage, cb->vk());
+    Log::logger->log(Log::WARN, "drawRegionRects draw for {} done", element->passName());
 };
 
 void CHyprVKRenderer::drawShadow(const CBox& box, int round, float roundingPower, int range, CHyprColor color, float a) {
@@ -693,18 +777,17 @@ void CHyprVKRenderer::drawShadow(const CBox& box, int round, float roundingPower
     if (m_renderData.damage.empty())
         return;
 
+    Log::logger->log(Log::WARN, "drawShadow");
     TRACY_GPU_ZONE("RenderShadow");
 
     CBox newBox = box;
     m_renderData.renderModif.applyToBox(newBox);
 
-    static auto PSHADOWPOWER = CConfigValue<Hyprlang::INT>("decoration:shadow:render_power");
-    const auto  SHADOWPOWER  = std::clamp(sc<int>(*PSHADOWPOWER), 1, 4);
-    const auto  TOPLEFT      = Vector2D(range + round, range + round);
-    const auto  BOTTOMRIGHT  = Vector2D(newBox.width - (range + round), newBox.height - (range + round));
-    const auto  FULLSIZE     = Vector2D(newBox.width, newBox.height);
-
-    blend(true);
+    static auto               PSHADOWPOWER = CConfigValue<Hyprlang::INT>("decoration:shadow:render_power");
+    const auto                SHADOWPOWER  = std::clamp(sc<int>(*PSHADOWPOWER), 1, 4);
+    const auto                TOPLEFT      = Vector2D(range + round, range + round);
+    const auto                BOTTOMRIGHT  = Vector2D(newBox.width - (range + round), newBox.height - (range + round));
+    const auto                FULLSIZE     = Vector2D(newBox.width, newBox.height);
 
     const auto&               vertData = matToVertShader(projectBoxToTarget(newBox).getMatrix());
     const SVkShadowShaderData fragData = {
@@ -733,9 +816,10 @@ void CHyprVKRenderer::drawShadow(const CBox& box, int round, float roundingPower
     CRegion damageClip{m_renderData.clipBox.x, m_renderData.clipBox.y, m_renderData.clipBox.width, m_renderData.clipBox.height};
     auto    clipBox = m_renderData.clipBox.width != 0 && m_renderData.clipBox.height != 0 ? damageClip.intersect(m_renderData.damage) : m_renderData.damage;
 
-    clipBox = clipBox.subtract({newBox.x + range, newBox.y + range, newBox.width - range * 2, newBox.height - range * 2});
+    // clipBox = clipBox.subtract({newBox.x + range, newBox.y + range, newBox.width - range * 2, newBox.height - range * 2});
 
     drawRegionRects(clipBox, cb->vk());
+    Log::logger->log(Log::WARN, "drawShadow done");
 }
 
 void CHyprVKRenderer::bindPipeline(WP<CVkPipeline> pipeline) {
