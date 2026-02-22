@@ -15,8 +15,8 @@ class IFramebuffer {
     virtual ~IFramebuffer() = default;
 
     virtual bool alloc(int w, int h, uint32_t format = DRM_FORMAT_ARGB8888);
-    virtual void release()                                                                         = 0;
-    virtual bool readPixels(CHLBufferReference buffer, uint32_t offsetX = 0, uint32_t offsetY = 0) = 0;
+    virtual void release()                                                                                                                  = 0;
+    virtual bool readPixels(CHLBufferReference buffer, uint32_t offsetX = 0, uint32_t offsetY = 0, uint32_t width = 0, uint32_t height = 0) = 0;
 
     virtual void bind() = 0;
 

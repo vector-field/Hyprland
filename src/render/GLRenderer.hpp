@@ -14,11 +14,13 @@ class CHyprGLRenderer : public IHyprRenderer {
     SP<ITexture>            createTexture(cairo_surface_t* cairo) override;
     bool                    explicitSyncSupported() override;
     std::vector<SDRMFormat> getDRMFormats() override;
+    std::vector<uint64_t>   getDRMFormatModifiers(DRMFormat format) override;
     SP<IFramebuffer>        createFB(const std::string& name = "") override;
     void                    disableScissor() override;
     void                    blend(bool enabled) override;
     void                    drawShadow(const CBox& box, int round, float roundingPower, int range, CHyprColor color, float a) override;
     SP<ITexture>            blurFramebuffer(SP<IFramebuffer> source, float a, CRegion* originalDamage) override;
+    void                    setViewport(int x, int y, int width, int height) override;
 
     void                    unsetEGL();
 

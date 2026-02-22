@@ -51,28 +51,6 @@ bool isDisjoint(const Aquamarine::SDMABUFAttrs& attrs) {
     return false;
 }
 
-void startRenderPassHelper(VkRenderPass renderPass, VkFramebuffer fb, const Vector2D& size, VkCommandBuffer cb) {
-    VkRenderPassBeginInfo info = {
-        .sType       = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
-        .renderPass  = renderPass,
-        .framebuffer = fb,
-        .renderArea =
-            {
-                .extent = {size.x, size.y},
-            },
-        .clearValueCount = 0,
-    };
-
-    vkCmdBeginRenderPass(cb, &info, VK_SUBPASS_CONTENTS_INLINE);
-
-    VkViewport viewport = {
-        .width    = size.x,
-        .height   = size.y,
-        .maxDepth = 1,
-    };
-    vkCmdSetViewport(cb, 0, 1, &viewport);
-}
-
 SVkVertShaderData matToVertShader(const std::array<float, 9> mat) {
     return {
         .mat4 =

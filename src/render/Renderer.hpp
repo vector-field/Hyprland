@@ -40,6 +40,12 @@ const std::vector<const char*> ASSET_PATHS = {
     "/usr/share",
     "/usr/local/share",
 };
+class CToplevelExportProtocolManager;
+class CInputManager;
+struct SSessionLockSurface;
+namespace Screenshare {
+    class CScreenshareFrame;
+};
 
 enum eDamageTrackingModes : int8_t {
     DAMAGE_TRACKING_INVALID = -1,
@@ -60,10 +66,6 @@ enum eRenderMode : uint8_t {
     RENDER_MODE_TO_BUFFER           = 2,
     RENDER_MODE_TO_BUFFER_READ_ONLY = 3,
 };
-
-class CToplevelExportProtocolManager;
-class CInputManager;
-struct SSessionLockSurface;
 
 struct SRenderWorkspaceUntilData {
     PHLLS     ls;
@@ -119,6 +121,9 @@ struct SRenderData {
     // PHLLSREF               currentLS;
     PHLWINDOWREF currentWindow;
     // WP<CWLSurfaceResource> surface;
+
+    bool transformDamage = true;
+    bool noSimplify      = false;
 };
 
 class IHyprRenderer {
@@ -224,10 +229,12 @@ class IHyprRenderer {
     virtual bool         shouldUseNewBlurOptimizations(PHLLS pLayer, PHLWINDOW pWindow);
     virtual bool         explicitSyncSupported()                                                                                      = 0;
     virtual std::vector<SDRMFormat> getDRMFormats()                                                                                   = 0;
+    virtual std::vector<uint64_t>   getDRMFormatModifiers(DRMFormat format)                                                           = 0;
     virtual SP<IFramebuffer>        createFB(const std::string& name = "")                                                            = 0;
     virtual void                    disableScissor()                                                                                  = 0;
     virtual void                    blend(bool enabled)                                                                               = 0;
     virtual void                    drawShadow(const CBox& box, int round, float roundingPower, int range, CHyprColor color, float a) = 0;
+    virtual void                    setViewport(int x, int y, int width, int height)                                                  = 0;
 
     bool                            preBlurQueued(PHLMONITORREF pMonitor);
     void                            pushMonitorTransformEnabled(bool enabled);
@@ -332,6 +339,13 @@ class IHyprRenderer {
     SP<CEventLoopTimer>            m_renderUnfocusedTimer;
 
     friend class CRenderPass;
+    friend class CHyprOpenGLImpl;
+    friend class CToplevelExportFrame;
+    friend class Screenshare::CScreenshareFrame;
+    friend class CInputManager;
+    friend class CPointerManager;
+    friend class CMonitor;
+    friend class CMonitorFrameScheduler;
 
   private:
     void bindOffMain();

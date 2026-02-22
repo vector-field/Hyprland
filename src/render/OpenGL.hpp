@@ -254,6 +254,7 @@ class CHyprOpenGLImpl {
     void                                    renderOffToMain(IFramebuffer* off);
 
     std::vector<SDRMFormat>                 getDRMFormats();
+    std::vector<uint64_t>                   getDRMFormatModifiers(DRMFormat format);
     EGLImageKHR                             createEGLImage(const Aquamarine::SDMABUFAttrs& attrs);
 
     bool                                    initShaders();

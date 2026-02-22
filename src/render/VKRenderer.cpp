@@ -355,6 +355,22 @@ std::vector<SDRMFormat> CHyprVKRenderer::getDRMFormats() {
     return formats;
 }
 
+std::vector<uint64_t> CHyprVKRenderer::getDRMFormatModifiers(DRMFormat format) {
+    auto fmt = g_pHyprVulkan->m_device->getFormat(format);
+    if (!fmt.has_value())
+        return {};
+
+    std::set<uint64_t> modSet;
+    for (const auto& info : fmt->dmabuf.renderModifiers) {
+        modSet.insert(info.props.drmFormatModifier);
+    }
+    for (const auto& info : fmt->dmabuf.textureModifiers) {
+        modSet.insert(info.props.drmFormatModifier);
+    }
+    std::vector<uint64_t> mods(modSet.begin(), modSet.end());
+    return mods;
+}
+
 SP<IFramebuffer> CHyprVKRenderer::createFB(const std::string& name) {
     return makeShared<CVKFramebuffer>(name);
 }
@@ -788,6 +804,45 @@ void CHyprVKRenderer::drawShadow(const CBox& box, int round, float roundingPower
     // clipBox = clipBox.subtract({newBox.x + range, newBox.y + range, newBox.width - range * 2, newBox.height - range * 2});
 
     drawRegionRects(clipBox, cb->vk());
+}
+
+void CHyprVKRenderer::startRenderPassHelper(VkRenderPass renderPass, VkFramebuffer fb, const Vector2D& size, VkCommandBuffer cb, int x, int y) {
+    VkRenderPassBeginInfo info = {
+        .sType       = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass  = renderPass,
+        .framebuffer = fb,
+        .renderArea =
+            {
+                .offset = {x, y},
+                .extent = {size.x, size.y},
+            },
+        .clearValueCount = 0,
+    };
+
+    vkCmdBeginRenderPass(cb, &info, VK_SUBPASS_CONTENTS_INLINE);
+
+    VkViewport viewport = {
+        .x        = x,
+        .y        = y,
+        .width    = size.x,
+        .height   = size.y,
+        .maxDepth = 1,
+    };
+    vkCmdSetViewport(cb, 0, 1, &viewport);
+
+    m_viewport = {x, y, size.x, size.y};
+}
+
+void CHyprVKRenderer::setViewport(int x, int y, int width, int height) {
+    if (m_hasBoundFB && m_viewport.x == x && m_viewport.y == y && m_viewport.width == width && m_viewport.height == height)
+        return;
+
+    if (m_hasBoundFB)
+        vkCmdEndRenderPass(m_currentCommandBuffer->vk());
+    else
+        m_hasBoundFB = m_currentRenderbuffer;
+
+    startRenderPassHelper(m_currentRenderPass->m_vkRenderPass, m_hasBoundFB->vk(), {width, height}, m_currentCommandBuffer->vk(), x, y);
 }
 
 void CHyprVKRenderer::bindPipeline(WP<CVkPipeline> pipeline) {

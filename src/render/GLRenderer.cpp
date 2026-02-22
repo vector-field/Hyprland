@@ -258,6 +258,10 @@ std::vector<SDRMFormat> CHyprGLRenderer::getDRMFormats() {
     return g_pHyprOpenGL->getDRMFormats();
 }
 
+std::vector<uint64_t> CHyprGLRenderer::getDRMFormatModifiers(DRMFormat format) {
+    return g_pHyprOpenGL->getDRMFormatModifiers(format);
+}
+
 SP<IFramebuffer> CHyprGLRenderer::createFB(const std::string& name) {
     g_pHyprOpenGL->makeEGLCurrent();
     return makeShared<CGLFramebuffer>(name);
@@ -278,6 +282,10 @@ void CHyprGLRenderer::drawShadow(const CBox& box, int round, float roundingPower
 SP<ITexture> CHyprGLRenderer::blurFramebuffer(SP<IFramebuffer> source, float a, CRegion* originalDamage) {
     auto src = GLFB(source);
     return g_pHyprOpenGL->blurFramebufferWithDamage(a, originalDamage, *src)->getTexture();
+}
+
+void CHyprGLRenderer::setViewport(int x, int y, int width, int height) {
+    g_pHyprOpenGL->setViewport(x, y, width, height);
 }
 
 void CHyprGLRenderer::draw(CBorderPassElement* element, const CRegion& damage) {

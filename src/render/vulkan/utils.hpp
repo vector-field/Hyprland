@@ -95,6 +95,5 @@ bool              hasExtension(const std::vector<VkExtensionProperties>& extensi
 std::string       resultToStr(VkResult res);
 int               findVkMemType(VkPhysicalDevice dev, VkMemoryPropertyFlags flags, uint32_t req_bits);
 bool              isDisjoint(const Aquamarine::SDMABUFAttrs& attrs);
-void              startRenderPassHelper(VkRenderPass renderPass, VkFramebuffer fb, const Hyprutils::Math::Vector2D& size, VkCommandBuffer cb);
 SVkVertShaderData matToVertShader(const std::array<float, 9> mat);
 void              drawRegionRects(const CRegion& region, VkCommandBuffer cb);

@@ -108,7 +108,7 @@ void CGLFramebuffer::release() {
     m_size = Vector2D();
 }
 
-bool CGLFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uint32_t offsetY) {
+bool CGLFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uint32_t offsetY, uint32_t width, uint32_t height) {
     auto shm                      = buffer->shm();
     auto [pixelData, fmt, bufLen] = buffer->beginDataPtr(0); // no need for end, cuz it's shm
 
@@ -148,11 +148,12 @@ bool CGLFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uin
     // This could be optimized by using a pixel buffer object to make this async,
     // but really clients should just use a dma buffer anyways.
     if (packStride == sc<uint32_t>(shm.stride)) {
-        glReadPixels(offsetX, offsetY, m_size.x, m_size.y, glFormat, PFORMAT->glType, pixelData);
+        glReadPixels(offsetX, offsetY, width > 0 ? width : m_size.x, height > 0 ? height : m_size.y, glFormat, PFORMAT->glType, pixelData);
     } else {
-        for (size_t i = 0; i < m_size.y; ++i) {
+        const auto h = height > 0 ? height : m_size.y;
+        for (size_t i = 0; i < h; ++i) {
             uint32_t y = i;
-            glReadPixels(offsetX, offsetY + y, m_size.x, 1, glFormat, PFORMAT->glType, pixelData + i * shm.stride);
+            glReadPixels(offsetX, offsetY + y, width > 0 ? width : m_size.x, 1, glFormat, PFORMAT->glType, pixelData + i * shm.stride);
         }
     }
 

@@ -14,6 +14,7 @@
 #include "render/vulkan/BorderGradientUBO.hpp"
 #include "render/vulkan/CommandBuffer.hpp"
 #include <cstdint>
+#include <hyprutils/math/Box.hpp>
 #include <vector>
 
 class CHyprVKRenderer : public IHyprRenderer {
@@ -29,10 +30,12 @@ class CHyprVKRenderer : public IHyprRenderer {
     SP<ITexture>            createTexture(cairo_surface_t* cairo) override;
     bool                    explicitSyncSupported() override;
     std::vector<SDRMFormat> getDRMFormats() override;
+    std::vector<uint64_t>   getDRMFormatModifiers(DRMFormat format) override;
     SP<IFramebuffer>        createFB(const std::string& name = "") override;
     void                    disableScissor() override;
     void                    blend(bool enabled) override;
     void                    drawShadow(const CBox& box, int round, float roundingPower, int range, CHyprColor color, float a) override;
+    void                    setViewport(int x, int y, int width, int height) override;
 
     // TODO fix api
     SP<CVkPipelineLayout> ensurePipelineLayout(CVkPipelineLayout::KEY key);
@@ -42,43 +45,45 @@ class CHyprVKRenderer : public IHyprRenderer {
     void                  bindFB(SP<CHyprVkFramebuffer> fb);
 
   private:
-    SP<ITexture>                                     blurFramebuffer(SP<IFramebuffer> source, float a, CRegion* originalDamage) override;
-    void                                             renderOffToMain(IFramebuffer* off) override;
-    SP<IRenderbuffer>                                getOrCreateRenderbufferInternal(SP<Aquamarine::IBuffer> buffer, uint32_t fmt) override;
-    bool                                             beginRenderInternal(PHLMONITOR pMonitor, CRegion& damage, bool simple = false) override;
-    bool                                             beginFullFakeRenderInternal(PHLMONITOR pMonitor, CRegion& damage, SP<IFramebuffer> fb, bool simple = false) override;
-    void                                             initRender() override;
-    bool                                             initRenderBuffer(SP<Aquamarine::IBuffer> buffer, uint32_t fmt) override;
+    void                               startRenderPassHelper(VkRenderPass renderPass, VkFramebuffer fb, const Vector2D& size, VkCommandBuffer cb, int x = 0, int y = 0);
+    SP<ITexture>                       blurFramebuffer(SP<IFramebuffer> source, float a, CRegion* originalDamage) override;
+    void                               renderOffToMain(IFramebuffer* off) override;
+    SP<IRenderbuffer>                  getOrCreateRenderbufferInternal(SP<Aquamarine::IBuffer> buffer, uint32_t fmt) override;
+    bool                               beginRenderInternal(PHLMONITOR pMonitor, CRegion& damage, bool simple = false) override;
+    bool                               beginFullFakeRenderInternal(PHLMONITOR pMonitor, CRegion& damage, SP<IFramebuffer> fb, bool simple = false) override;
+    void                               initRender() override;
+    bool                               initRenderBuffer(SP<Aquamarine::IBuffer> buffer, uint32_t fmt) override;
 
-    void                                             draw(CBorderPassElement* element, const CRegion& damage) override;
-    void                                             draw(CClearPassElement* element, const CRegion& damage) override;
-    void                                             draw(CFramebufferElement* element, const CRegion& damage) override;
-    void                                             draw(CPreBlurElement* element, const CRegion& damage) override;
-    void                                             draw(CRectPassElement* element, const CRegion& damage) override;
-    void                                             draw(CShadowPassElement* element, const CRegion& damage) override;
-    void                                             draw(CTexPassElement* element, const CRegion& damage) override;
-    void                                             draw(CTextureMatteElement* element, const CRegion& damage) override;
+    void                               draw(CBorderPassElement* element, const CRegion& damage) override;
+    void                               draw(CClearPassElement* element, const CRegion& damage) override;
+    void                               draw(CFramebufferElement* element, const CRegion& damage) override;
+    void                               draw(CPreBlurElement* element, const CRegion& damage) override;
+    void                               draw(CRectPassElement* element, const CRegion& damage) override;
+    void                               draw(CShadowPassElement* element, const CRegion& damage) override;
+    void                               draw(CTexPassElement* element, const CRegion& damage) override;
+    void                               draw(CTextureMatteElement* element, const CRegion& damage) override;
 
-    void                                             bindPipeline(WP<CVkPipeline> pipeline);
-    Vector2D                                         currentRBSize();
-    SP<CVKBorderGradientUBO>                         getGradientForWindow(PHLWINDOWREF window);
+    void                               bindPipeline(WP<CVkPipeline> pipeline);
+    Vector2D                           currentRBSize();
+    SP<CVKBorderGradientUBO>           getGradientForWindow(PHLWINDOWREF window);
 
-    bool                                             m_busy         = false;
-    bool                                             m_inRenderPass = false;
-    SP<CHyprVkFramebuffer>                           m_hasBoundFB;
+    bool                               m_busy         = false;
+    bool                               m_inRenderPass = false;
+    SP<CHyprVkFramebuffer>             m_hasBoundFB;
+    CBox                               m_viewport;
 
-    SP<CHyprVkFramebuffer>                           m_currentRenderbuffer;
-    Vector2D                                         m_currentRenderbufferSize;
+    SP<CHyprVkFramebuffer>             m_currentRenderbuffer;
+    Vector2D                           m_currentRenderbufferSize;
 
-    std::vector<SP<CVkRenderPass>>                   m_renderPassList;
-    std::vector<SP<CVKBlurPass>>                     m_blurPassList;
-    SP<CVkRenderPass>                                m_currentRenderPass;
-    SP<CVkShaders>                                   m_shaders;
+    std::vector<SP<CVkRenderPass>>     m_renderPassList;
+    std::vector<SP<CVKBlurPass>>       m_blurPassList;
+    SP<CVkRenderPass>                  m_currentRenderPass;
+    SP<CVkShaders>                     m_shaders;
 
-    std::vector<SP<CVkPipelineLayout>>               m_pipelineLayouts;
+    std::vector<SP<CVkPipelineLayout>> m_pipelineLayouts;
 
-    WP<CVkPipeline>                                  m_currentPipeline;
-    WP<CHyprVkCommandBuffer>                         m_currentCommandBuffer;
+    WP<CVkPipeline>                    m_currentPipeline;
+    WP<CHyprVkCommandBuffer>           m_currentCommandBuffer;
 
     std::map<PHLWINDOWREF, SP<CVKBorderGradientUBO>> m_borderGradients;
 

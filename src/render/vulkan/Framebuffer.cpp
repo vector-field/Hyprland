@@ -108,7 +108,7 @@ void CVKFramebuffer::bind() {
     dc<CHyprVKRenderer*>(g_pHyprRenderer.get())->bindFB(m_FB);
 }
 
-bool CVKFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uint32_t offsetY) {
+bool CVKFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uint32_t offsetY, uint32_t width, uint32_t height) {
     if (!m_tex)
         return false;
 
@@ -125,7 +125,7 @@ bool CVKFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uin
 
     LOGM(Log::DEBUG, "Read from tex {}x{}@{}x{}", m_size.x, m_size.y, offsetX, offsetY);
     dc<CVKTexture*>(m_tex.get())->m_lastKnownLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    return dc<CVKTexture*>(m_tex.get())->read(shm.format, packStride, m_size.x, m_size.y, offsetX, offsetY, 0, 0, pixelData);
+    return dc<CVKTexture*>(m_tex.get())->read(shm.format, packStride, width > 0 ? width : m_size.x, height > 0 ? height : m_size.y, offsetX, offsetY, 0, 0, pixelData);
 }
 
 void CVKFramebuffer::release() {
